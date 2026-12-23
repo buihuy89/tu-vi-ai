@@ -23,6 +23,8 @@ button.ghost{background:none;color:inherit;border:1px solid currentColor}
 :focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 input,select{width:100%;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 10px}
 label{display:block;font-size:14px;font-weight:500}label>*{margin-top:4px}
+[hidden]{display:none!important}.am{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,1.2fr);gap:8px;border:0;padding:0;margin:0}.am legend{font-size:14px;font-weight:500;padding:0;margin-bottom:4px}
+form .doi{margin:-4px 0 0;font-size:14px}
 /* đầu trang */
 .top{background:var(--son);color:#fff}
 .top .in{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:clamp(20px,2.6vw,36px);align-items:start}
@@ -81,7 +83,14 @@ body:not(.du){& .la{border-width:3px;grid-template-rows:none;grid-auto-rows:1fr}
   <div><h1>Lá số tử&nbsp;vi của bạn</h1><p>Lá số được tính bằng công thức, AI chỉ đọc và luận giải.</p>
   <form id="f">
     <label class="w">Tên gọi (không gửi cho AI)<input id="ten" maxlength="30" autocomplete="off" placeholder="Không bắt buộc"></label>
-    <label class="w">Ngày sinh dương lịch<input id="ngay" type="date" min="1900-02-01" required></label>
+    <label class="w">Nhập ngày sinh theo<select id="lichNhap"><option value="duong">Dương lịch</option><option value="am">Âm lịch</option></select></label>
+    <label class="w" id="oDuong">Ngày sinh dương lịch<input id="ngay" type="date" min="1900-02-01" required></label>
+    <fieldset class="w am" id="oAm" hidden><legend>Ngày sinh âm lịch</legend>
+      <label>Ngày<select id="ngayAm"></select></label>
+      <label>Tháng<select id="thangAm"></select></label>
+      <label>Năm<input id="namAm" type="number" inputmode="numeric" min="1900" required></label>
+    </fieldset>
+    <p class="w doi" id="doi" aria-live="polite" hidden></p>
     <label>Giờ sinh<input id="gio" type="time" required></label>
     <label>Giới tính<select id="gioi"><option value="nam">Nam</option><option value="nu">Nữ</option></select></label>
     <label class="w">Năm muốn xem<select id="namXem"></select></label>
@@ -122,13 +131,14 @@ const QUY = new Set("Tả Phù,Hữu Bật,Văn Xương,Văn Khúc,Thiên Khôi,
 const MUC = [["sunghiep","Sự nghiệp",8,"cung Quan Lộc"],["taichinh","Tiền bạc",4,"cung Tài Bạch và Điền Trạch"],["tinhduyen","Tình duyên",2,"cung Phu Thê và Phúc Đức"],
   ["giadao","Gia đình, con cái",3,"cung Tử Tức, Phụ Mẫu và Huynh Đệ"],["quanhe","Bạn bè, đi xa",6,"cung Thiên Di và Nô Bộc"],["suckhoe","Nhịp sống, sức khỏe",5,"cung Tật Ách, chỉ nói thói quen sống, không chẩn đoán bệnh"]];
 const GOI = [["Theo lượt","49.000đ",1,3,"dùng một lần"],["Theo tuần","69.000đ",3,10,"trong 7 ngày"],["Theo tháng","99.000đ",8,30,"trong 30 ngày"]];
-const F = ["ten","ngay","gio","gioi","namXem","phai","lich","tz","tyMuon","nhuan"];
+const F = ["ten","lichNhap","namAm","thangAm","ngayAm","ngay","gio","gioi","namXem","phai","lich","tz","tyMuon","nhuan"];
 const now = new Date(), nam0 = now.getFullYear() + (now.getMonth() >= 10 ? 1 : 0);
 $("namXem").innerHTML = Array.from({length: 12}, (_, i) => nam0 - 2 + i).map(y => `<option${y === nam0 ? " selected" : ""}>${y}</option>`).join("");
 $("tz").innerHTML = Array.from({length: 26}, (_, i) => i - 11).map(z => `<option value="${z}"${z === 7 ? " selected" : ""}>UTC${z < 0 ? "" : "+"}${z}</option>`).join("");
 $("ngay").max = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`;
 
-let S = {form: {ten: "", ngay: "1992-08-15", gio: "09:30", gioi: "nu", namXem: String(nam0), phai: "vn", lich: "vn", tz: "7", tyMuon: "sang-ngay", nhuan: "chia15"}, mau: true, chon: null, bai: {}, mo: null, qa: [], bc: 0, ch: 0};
+const MAU = {ten: "", lichNhap: "duong", namAm: "1992", thangAm: "7", ngayAm: "17", ngay: "1992-08-15", gio: "09:30", gioi: "nu", namXem: String(nam0), phai: "vn", lich: "vn", tz: "7", tyMuon: "sang-ngay", nhuan: "chia15"};
+let S = {form: {...MAU}, mau: true, chon: null, bai: {}, mo: null, qa: [], bc: 0, ch: 0};
 let R, M, ai, busy = null, muon = null;
 
 /** Đưa hai trường phái về cùng một khuôn để vẽ. */
@@ -250,13 +260,50 @@ $("free").onclick = async () => { const el = $("b-coban"), t = await goi(DE_BAI.
 $("muc").onclick = e => { const b = e.target.closest("button"); if (b) moMuc(b.dataset.k); };
 $("fh").onsubmit = e => { e.preventDefault(); hoiRieng(); };
 $("la").onclick = e => { const b = e.target.closest(".o"); if (b) { S.chon = +b.dataset.b; veLa(); $("la").querySelector(`[data-b="${S.chon}"]`).focus({preventScroll: true}); } };
+$("ngayAm").innerHTML = Array.from({length: 30}, (_, i) => `<option>${i + 1}</option>`).join("");
+$("namAm").max = now.getFullYear();
+const tzAm = () => $("lich").value === "tq" ? 8 : 7;
+/** Danh sách tháng theo năm âm đang nhập, có thêm tháng nhuận nếu năm đó có. */
+function veThang() {
+  const y = +$("namAm").value, n = y >= 1900 && y <= now.getFullYear() ? leapMonthOf(y, tzAm()) : 0, cu = $("thangAm").value;
+  $("thangAm").innerHTML = Array.from({length: 12}, (_, i) => i + 1).map(m => `<option value="${m}">${m}</option>` + (m === n ? `<option value="${m}n">${m} nhuận</option>` : "")).join("");
+  $("thangAm").value = cu; if (!$("thangAm").value) $("thangAm").value = parseInt(cu) || 1;
+}
+/** Ngày dương ứng với ngày âm đang nhập: {ngay} hoặc {loi}. */
+function doiAm() {
+  const y = +$("namAm").value, t = $("thangAm").value, d = +$("ngayAm").value;
+  if (!(y >= 1900 && y <= now.getFullYear())) return {loi: `Nhập năm âm lịch từ 1900 đến ${now.getFullYear()}.`};
+  const s = solarFromLunar(d, parseInt(t), y, t.endsWith("n"), tzAm());
+  if (!s) return {loi: `Năm ${y}, tháng ${t.replace("n", " nhuận")} không có ngày ${d}.`};
+  if (s < $("ngay").min || s > $("ngay").max) return {loi: "Ngày này nằm ngoài khoảng trang hỗ trợ."};
+  return {ngay: s};
+}
+function veAm() {
+  const am = $("lichNhap").value === "am";
+  $("oDuong").hidden = am; $("oAm").hidden = $("doi").hidden = !am; $("ngay").disabled = am; $("namAm").disabled = !am;
+  if (!am) return;
+  veThang(); const r = doiAm();
+  $("doi").textContent = r.loi || `Tức ngày ${r.ngay.split("-").reverse().join("/")} dương lịch.`;
+}
+$("lichNhap").onchange = () => {
+  if ($("lichNhap").value === "am" && $("ngay").value) { // điền sẵn ngày âm tương ứng
+    const l = lunar(Date.parse($("ngay").value + "T00:00:00Z"), tzAm());
+    $("namAm").value = l.year; veThang(); $("thangAm").value = l.month + (l.leap ? "n" : ""); $("ngayAm").value = l.day;
+  } else if ($("lichNhap").value === "duong") { const r = doiAm(); if (r.ngay) $("ngay").value = r.ngay; }
+  veAm();
+};
+["namAm", "thangAm", "ngayAm", "lich"].forEach(i => $(i).addEventListener("input", veAm));
 $("f").onsubmit = e => {
   e.preventDefault(); busy?.abort(); busy = null; khoa(false);
+  if ($("lichNhap").value === "am") {
+    const r = doiAm(); veAm(); if (r.loi) return $("namAm").focus();
+    $("ngay").value = r.ngay;
+  }
   F.forEach(i => S.form[i] = $(i).value.trim());
   Object.assign(S, {mau: false, chon: null, bai: {}, mo: null, qa: []}); veHet();
   if (innerWidth < 1120) $("la").scrollIntoView({block: "start"});
 };
-const start = d => { if (d?.form) S = d; const n = d?.nhap; F.forEach(i => $(i).value = n?.[i] ?? S.form[i]); if (n) $("hoi").value = n.hoi; delete S.nhap; veHet(); };
+const start = d => { if (d?.form) S = {...d, form: {...MAU, ...d.form}}; const n = d?.nhap; F.forEach(i => { $(i).value = n?.[i] ?? S.form[i]; if (i === "namAm") veThang(); }); veAm(); if (n) $("hoi").value = n.hoi; delete S.nhap; veHet(); };
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({...S, nhap: Object.fromEntries([...F, "hoi"].map(i => [i, $(i).value]))}));
 start(hot?.data); if (hot?.ready) hot.ready(d => { if (d?.form) start(d); });

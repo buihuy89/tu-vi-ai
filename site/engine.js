@@ -85,6 +85,22 @@ function lunar(t, tz) {
   if (month >= 11 && diff < 4) ly--;
   return {day, month, year: ly, leap};
 }
+/** Đổi ngày âm sang ngày dương "YYYY-MM-DD", hoặc null nếu năm đó không có ngày âm này. tz như lunar(). */
+function solarFromLunar(day, month, year, leap, tz) {
+  for (let t = Date.UTC(year, 0, 1); t <= Date.UTC(year + 1, 2, 1); t += DAY) {
+    const l = lunar(t, tz);
+    if (l.year === year && l.month === month && l.leap === leap && l.day === day) return fIso(t);
+  }
+  return null;
+}
+/** Tháng nhuận của một năm âm lịch, 0 nếu không có. */
+function leapMonthOf(year, tz) {
+  for (let t = Date.UTC(year, 0, 1); t <= Date.UTC(year + 1, 2, 1); t += 15 * DAY) {
+    const l = lunar(t, tz);
+    if (l.year === year && l.leap) return l.month;
+  }
+  return 0;
+}
 const lunarStr = l => `(${l.day}, ${l.month}, ${l.year}, ${l.leap ? "True" : "False"})`;
 /** 12 tiết của một năm dương lịch, giờ UTC+8: [mốc, chi tháng]. */
 const terms = y => TERMS[y - TERMS_FROM].split(".").map((s, i) => [Date.UTC(y, 0, 1) + s*1000, mod(i + 1)]);
@@ -271,4 +287,4 @@ function lapLaSo(a) {
     menh, than: c.than, cuc: `${c.hanh} ${c.cuc}`, hanhNam: NAPAM[[...Array(60).keys()].find(i => i%10 === tys && i%12 === tyb) >> 1],
     laso: c, thangAn: month, thuan, cung, thang: segs, hoaGoc: siHua(c, tys), hoaNam: siHua(c, ys), luuNien: {g: ys, c: yb}, lechLich: cn !== vn, text: L.join("\n") + "\n"};
 }
-if (typeof module !== "undefined") module.exports = {lapLaSo};
+if (typeof module !== "undefined") module.exports = {lapLaSo, solarFromLunar, leapMonthOf};

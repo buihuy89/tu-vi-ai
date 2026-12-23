@@ -7,6 +7,7 @@ Lập lá số Tử Vi (phái Việt Nam hoặc Trung Hoa) và tứ trụ Bát T
 - `test/`: kiểm tra, chạy từ thư mục gốc
   - `node test/viet.js`: so lá số phái Việt với một lá số tuvi.vn
   - `python3 test/compare.py`: so bản JavaScript với bản Python
+  - `node test/amlich.js`: kiểm đổi ngày âm sang dương
   - `node test/ui.js`: kiểm giao diện (cần Playwright)
 - `so-sanh-can-luong.csv`: bảng Cân lượng từ 3 nguồn
 
