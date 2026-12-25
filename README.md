@@ -13,5 +13,5 @@ Lập lá số Tử Vi (phái Việt Nam hoặc Trung Hoa) và tứ trụ Bát T
 
 ## Giới hạn
 - Phần AI luận giải chỉ chạy khi mở trong Claude artifact. Trên hosting khác, lá số vẫn lập được nhưng cần thêm máy chủ gọi Claude API.
-- Thanh toán là mô phỏng.
+- Người đã xem, bài luận và câu hỏi được lưu trong database của artifact, riêng theo tài khoản. Mở ngoài claude.ai thì không lưu.
 - Nội dung chỉ để tham khảo văn hóa.
